@@ -1,0 +1,50 @@
+{
+  "name": "siki-site-animanch",
+  "version": "1.0.0",
+  "description": "Siki site plugin for あにまん掲示板 (bbs.animanch.com)",
+  "private": true,
+  "main": "dist/index.js",
+  "license": "MIT",
+  "siki": {
+    "type": "site",
+    "id": "animanch",
+    "apiVersion": 1,
+    "title": "あにまん掲示板",
+    "description": "あにまん掲示板のスレッドを閲覧し、レス・スレッドの作成（画像の添付も）といいねの評価をする",
+    "domains": [
+      "bbs.animanch.com"
+    ],
+    "post": {
+      "reply": true,
+      "thread": true,
+      "files": {
+        "types": [
+          "image/jpeg",
+          "image/png",
+          "image/gif",
+          "image/webp"
+        ],
+        "maxBytes": 5000000
+      },
+      "votes": [
+        "up"
+      ]
+    },
+    "homepage": "https://bbs.animanch.com/",
+    "repository": "https://github.com/romtenma/siki-site-animanch"
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=cjs --target=node20 --outfile=dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "validate": "npm run build && siki-site validate",
+    "pack": "npm run build && siki-site pack"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "esbuild": "^0.28.2",
+    "siki-site-plugin-sdk": "file:./tools/siki-site-plugin-sdk",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
