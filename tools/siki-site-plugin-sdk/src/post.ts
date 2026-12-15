@@ -14,7 +14,7 @@ export function postHandlerProblems(post: SitePostManifest | undefined, plugin: 
   const handlers = plugin?.post
   const pairs: [boolean, 'reply' | 'createThread' | 'vote' | 'runAction', string][] = [
     [!!post?.reply, 'reply', 'siki.post.reply'],
-    [!!post?.thread, 'createThread', 'siki.post.thread'],
+    [!!post?.createThread, 'createThread', 'siki.post.createThread'],
     [!!post?.votes?.length, 'vote', 'siki.post.votes'],
     [!!post?.actions?.length, 'runAction', 'siki.post.actions'],
   ]

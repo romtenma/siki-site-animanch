@@ -13,7 +13,12 @@ var _manifest = require("./manifest");
 // See docs/Site_Plugin_V1_Plan.md §8.1.
 
 /** What a registry entry may say a plugin writes (siki.post, summarized by postSummary). */
-const POST_SUMMARY_KEYS = exports.POST_SUMMARY_KEYS = ['reply', 'thread', 'files', 'votes', 'actions'];
+const POST_SUMMARY_KEYS = exports.POST_SUMMARY_KEYS = ['reply', 'createThread', 'files', 'votes', 'actions'];
+/**
+ * A summary value a later release may add. Siki lists an entry whose post names one it
+ * does not know (and says it writes); the registry's CI accepts only POST_SUMMARY_KEYS.
+ */
+const POST_SUMMARY_VALUE_RE = /^[a-z][A-Za-z0-9]{0,39}$/;
 const REGISTRY_VERSION = exports.REGISTRY_VERSION = 1;
 /** Name every release asset of a site plugin ends with. */
 const PLUGIN_ASSET_SUFFIX = exports.PLUGIN_ASSET_SUFFIX = '.siki-site.zip';
@@ -44,6 +49,7 @@ function checkVersion(v, where, errors) {
   }
   if (!isText(v.version, 64) || !_manifest.SEMVER_RE.test(v.version)) errors.push(`${where}: version must be semver`);
   if (!Number.isInteger(v.apiVersion) || v.apiVersion < 1) errors.push(`${where}: apiVersion must be a positive integer`);
+  if (v.apiLevel !== undefined && (!Number.isInteger(v.apiLevel) || v.apiLevel < 1)) errors.push(`${where}: apiLevel must be a positive integer`);
   if (!isHttps(v.url)) errors.push(`${where}: url must be an https URL`);
   if (typeof v.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(v.sha256)) errors.push(`${where}: sha256 must be 64 lowercase hex digits`);
   if (v.published !== undefined && !isText(v.published, 64)) errors.push(`${where}: published must be a string`);
@@ -51,12 +57,15 @@ function checkVersion(v, where, errors) {
   return {
     version: v.version,
     apiVersion: v.apiVersion,
+    ...(v.apiLevel !== undefined ? {
+      apiLevel: v.apiLevel
+    } : {}),
     url: v.url,
     sha256: v.sha256,
     published: v.published
   };
 }
-function checkPlugin(p, where, errors) {
+function checkPlugin(p, where, errors, strict) {
   const before = errors.length;
   if (!p || typeof p !== 'object') {
     errors.push(`${where}: not an object`);
@@ -71,7 +80,8 @@ function checkPlugin(p, where, errors) {
   }
   if (!isHttps(p.repository) || !parseGitHubRepository(p.repository)) errors.push(`${name}: repository must be a GitHub repository URL`);
   if (!isText(p.author, 100)) errors.push(`${name}: author is required`);
-  if (p.post !== undefined && (!Array.isArray(p.post) || !p.post.length || p.post.some(k => !POST_SUMMARY_KEYS.includes(k)) || new Set(p.post).size !== p.post.length)) {
+  const summaryValue = k => strict ? POST_SUMMARY_KEYS.includes(k) : typeof k === 'string' && POST_SUMMARY_VALUE_RE.test(k);
+  if (p.post !== undefined && (!Array.isArray(p.post) || !p.post.length || !p.post.every(summaryValue) || new Set(p.post).size !== p.post.length)) {
     errors.push(`${name}: post must list some of ${POST_SUMMARY_KEYS.join(', ')}`);
   }
   const versions = [];
@@ -94,12 +104,11 @@ function checkPlugin(p, where, errors) {
     } : {})
   };
 }
-
 /**
  * Validates index.json. The host lists the valid entries; the registry's CI treats any
  * error as a failure.
  */
-function parseRegistry(input) {
+function parseRegistry(input, opts = {}) {
   const r = input;
   if (!r || typeof r !== 'object') return {
     errors: ['index.json is not an object']
@@ -114,7 +123,7 @@ function parseRegistry(input) {
   const plugins = [];
   const ids = new Set();
   r.plugins.forEach((p, i) => {
-    const checked = checkPlugin(p, `plugins[${i}]`, errors);
+    const checked = checkPlugin(p, `plugins[${i}]`, errors, !!opts.strict);
     if (!checked) return;
     if (ids.has(checked.id)) {
       errors.push(`plugins[${i}] (${checked.id}): duplicate id`);
@@ -158,6 +167,6 @@ function compareSemver(a, b) {
 }
 
 /** The newest version the host can run, or undefined. */
-function pickVersion(plugin, apiMin, apiMax) {
-  return plugin.versions.filter(v => (0, _manifest.checkApiVersion)(v.apiVersion, apiMin, apiMax) === 'ok').sort((a, b) => compareSemver(b.version, a.version))[0];
+function pickVersion(plugin, host) {
+  return plugin.versions.filter(v => (0, _manifest.checkApi)(v, host) === 'ok').sort((a, b) => compareSemver(b.version, a.version))[0];
 }

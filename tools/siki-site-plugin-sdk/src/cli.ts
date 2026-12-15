@@ -13,7 +13,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, write
 import { createRequire } from 'node:module'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 
-import { postSummary, validateManifest } from './manifest'
+import { SDK_HOST_API, checkApi, postSummary, readApiRequirement, validateManifest } from './manifest'
 import { postHandlerProblems } from './post'
 import { parseRegistry, type Registry } from './registry'
 import type { SitePluginManifest } from './types'
@@ -30,6 +30,10 @@ export function checkPlugin(dir: string): CheckResult {
     pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   } catch (e) {
     return { errors: [`cannot read package.json: ${(e as Error).message}`] }
+  }
+  const req = readApiRequirement(pkg)
+  if (req && checkApi(req, SDK_HOST_API) === 'host_too_old') {
+    return { errors: [`this SDK supports apiVersion ${SDK_HOST_API.max} level ${SDK_HOST_API.level}; the plugin needs apiVersion ${req.apiVersion} level ${req.apiLevel}: update the SDK`] }
   }
   const { manifest, errors } = validateManifest(pkg)
   if (!manifest) return { errors }
@@ -96,6 +100,7 @@ export async function verifyRegistry(registry: Registry, fetchFn: Fetch): Promis
         if (manifest.id !== p.id) throw new Error(`siki.id is ${manifest.id}`)
         if (manifest.version !== v.version) throw new Error(`version is ${manifest.version}`)
         if (manifest.apiVersion !== v.apiVersion) throw new Error(`siki.apiVersion is ${manifest.apiVersion}`)
+        if (manifest.apiLevel !== (v.apiLevel ?? 1)) throw new Error(`siki.apiLevel is ${manifest.apiLevel}; list it as the version's apiLevel`)
         const extra = manifest.domains.filter(d => !p.domains.includes(d))
         if (extra.length) throw new Error(`domains not listed in the registry: ${extra.join(', ')}`)
         const unlisted = postSummary(manifest.post).filter(k => !(p.post ?? []).includes(k))
@@ -124,7 +129,7 @@ export async function main(argv: string[], out = console, deps: { fetch?: Fetch 
       let errors: string[]
       let registry: Registry | undefined
       try {
-        ({ registry, errors } = parseRegistry(JSON.parse(readFileSync(file, 'utf8'))))
+        ({ registry, errors } = parseRegistry(JSON.parse(readFileSync(file, 'utf8')), { strict: true }))
       } catch (e) {
         errors = [`cannot read ${file}: ${(e as Error).message}`]
       }
@@ -145,7 +150,7 @@ export async function main(argv: string[], out = console, deps: { fetch?: Fetch 
         errors.forEach(e => out.error(`error: ${e}`))
         return 1
       }
-      out.log(`ok: ${manifest.id} ${manifest.version} (apiVersion ${manifest.apiVersion}, ${manifest.domains.join(', ')})`)
+      out.log(`ok: ${manifest.id} ${manifest.version} (apiVersion ${manifest.apiVersion} level ${manifest.apiLevel}, ${manifest.domains.join(', ')})`)
       return 0
     }
     case 'pack': {

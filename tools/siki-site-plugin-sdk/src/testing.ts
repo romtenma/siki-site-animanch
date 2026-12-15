@@ -11,7 +11,7 @@ import { checkActionResult, checkPostResult, checkVoteResult } from './post'
 import { parseLocalDate } from './date'
 import { validateManifest, type ManifestResult } from './manifest'
 import {
-  SITE_PLUGIN_API_VERSION,
+  SITE_PLUGIN_API_LEVEL, SITE_PLUGIN_API_VERSION,
   type BoardRef, type FetchInit, type FetchResult, type PostContext, type PostDraft, type SendInit, type SiteContext,
   type SitePlugin, type SiteRef, type ThreadDraft, type ThreadFetchOptions, type ThreadPage, type ThreadRef, type ThreadRow, type VoteKind,
 } from './types'
@@ -30,6 +30,8 @@ export type TestContextOptions = {
   now?: Date | number
   /** The plugin's domains, which ctx.send may write to. */
   domains?: string[]
+  /** ctx.hostApiLevel, to test a plugin on an older Siki. Defaults to this SDK's level. */
+  hostApiLevel?: number
 }
 
 export type TestContext = PostContext & {
@@ -60,6 +62,7 @@ export function createTestContext(opts: TestContextOptions = {}): TestContext {
   return {
     plugin: opts.plugin ?? { id: 'test', version: '0.0.0' },
     hostApiVersion: SITE_PLUGIN_API_VERSION,
+    hostApiLevel: opts.hostApiLevel ?? SITE_PLUGIN_API_LEVEL,
     requests,
     sends,
     logs,

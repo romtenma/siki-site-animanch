@@ -3,11 +3,20 @@
 Object.defineProperty(exports, "__esModule", {
   value: true
 });
-exports.SITE_PLUGIN_API_VERSION = void 0;
-// Contract between Siki and an external read-only site plugin (apiVersion 1).
-// See docs/Site_Plugin_V1_Plan.md §5.
+exports.SITE_PLUGIN_API_VERSION = exports.SITE_PLUGIN_API_LEVEL = void 0;
+// Contract between Siki and an external site plugin (apiVersion 1): reading, and the
+// writing a plugin declares in siki.post. See docs/Site_Plugin_V1_Plan.md §5 and
+// docs/Site_Plugin_Post_API_Plan.md §5.
 
+/** Raised only by a change that breaks existing plugins. */
 const SITE_PLUGIN_API_VERSION = exports.SITE_PLUGIN_API_VERSION = 1;
+/**
+ * Raised by one with each release that adds to apiVersion 1 (a manifest key, a ctx
+ * member, a field Siki passes or reads). A plugin that needs an addition declares the
+ * level in siki.apiLevel; Siki below that level does not load it. See
+ * docs/Site_Plugin_V1_Plan.md §7.3.
+ */
+const SITE_PLUGIN_API_LEVEL = exports.SITE_PLUGIN_API_LEVEL = 1;
 
 /**
  * `res` is the 1-based post number the URL points at. `postId` is the site's own id of

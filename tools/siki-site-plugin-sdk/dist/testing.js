@@ -67,6 +67,7 @@ function createTestContext(opts = {}) {
       version: '0.0.0'
     },
     hostApiVersion: _types.SITE_PLUGIN_API_VERSION,
+    hostApiLevel: opts.hostApiLevel ?? _types.SITE_PLUGIN_API_LEVEL,
     requests,
     sends,
     logs,

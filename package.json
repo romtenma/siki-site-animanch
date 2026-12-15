@@ -1,6 +1,6 @@
 {
   "name": "siki-site-animanch",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Siki site plugin for あにまん掲示板 (bbs.animanch.com)",
   "private": true,
   "main": "dist/index.js",
@@ -16,7 +16,7 @@
     ],
     "post": {
       "reply": true,
-      "thread": true,
+      "createThread": true,
       "files": {
         "types": [
           "image/jpeg",

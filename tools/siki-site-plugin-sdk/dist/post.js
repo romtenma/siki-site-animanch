@@ -20,7 +20,7 @@ var _fetch = require("./fetch");
 function postHandlerProblems(post, plugin) {
   const problems = [];
   const handlers = plugin?.post;
-  const pairs = [[!!post?.reply, 'reply', 'siki.post.reply'], [!!post?.thread, 'createThread', 'siki.post.thread'], [!!post?.votes?.length, 'vote', 'siki.post.votes'], [!!post?.actions?.length, 'runAction', 'siki.post.actions']];
+  const pairs = [[!!post?.reply, 'reply', 'siki.post.reply'], [!!post?.createThread, 'createThread', 'siki.post.createThread'], [!!post?.votes?.length, 'vote', 'siki.post.votes'], [!!post?.actions?.length, 'runAction', 'siki.post.actions']];
   for (const [declared, fn, key] of pairs) {
     const present = typeof handlers?.[fn] === 'function';
     if (declared && !present) problems.push(`${key} is declared but post.${fn} is missing`);

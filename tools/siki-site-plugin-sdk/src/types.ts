@@ -1,7 +1,16 @@
-// Contract between Siki and an external read-only site plugin (apiVersion 1).
-// See docs/Site_Plugin_V1_Plan.md §5.
+// Contract between Siki and an external site plugin (apiVersion 1): reading, and the
+// writing a plugin declares in siki.post. See docs/Site_Plugin_V1_Plan.md §5 and
+// docs/Site_Plugin_Post_API_Plan.md §5.
 
+/** Raised only by a change that breaks existing plugins. */
 export const SITE_PLUGIN_API_VERSION = 1
+/**
+ * Raised by one with each release that adds to apiVersion 1 (a manifest key, a ctx
+ * member, a field Siki passes or reads). A plugin that needs an addition declares the
+ * level in siki.apiLevel; Siki below that level does not load it. See
+ * docs/Site_Plugin_V1_Plan.md §7.3.
+ */
+export const SITE_PLUGIN_API_LEVEL = 1
 
 export type BoardRef = { type: 'board', host: string, board: string }
 /**
@@ -157,6 +166,11 @@ export type BrowserErrorOptions = {
 export interface SiteContext {
   plugin: { id: string, version: string }
   hostApiVersion: number
+  /**
+   * The additions to apiVersion 1 this Siki has (SITE_PLUGIN_API_LEVEL). Never below the
+   * plugin's siki.apiLevel; check it before using a later addition without declaring it.
+   */
+  hostApiLevel: number
   fetch(url: string, init?: FetchInit): Promise<FetchResult>
   store: SiteStore
   log: SiteLogger
@@ -184,11 +198,13 @@ export type SitePostManifest = {
   /** Replies to a thread (post.reply). */
   reply?: boolean
   /** New threads on a board (post.createThread). */
-  thread?: boolean
+  createThread?: boolean
   /** Rating buttons for posts (post.vote). */
   votes?: VoteKind[]
   /** An image may go with a reply or a new thread (PostDraft.files). */
   files?: SitePostFiles
+  /** Shows the delete-password control in the post form (PostDraft.deletePassword). */
+  deletePassword?: boolean
   /** The site's own operations on a post, listed in the post's menu (post.runAction). */
   actions?: SiteAction[]
   /** Seconds Siki waits before the next post to this site. */
@@ -233,6 +249,8 @@ export type PostDraft = {
   confirmed: boolean
   /** The attached image, for plugins that declare siki.post.files: at most one, already checked against it. */
   files?: PostFile[]
+  /** The delete password set in the post form, for plugins that declare siki.post.deletePassword. */
+  deletePassword?: string
 }
 
 export type ThreadDraft = PostDraft & { subject: string }
@@ -335,6 +353,8 @@ export type SiteLogin = {
 export type SitePluginManifest = {
   id: string
   apiVersion: number
+  /** siki.apiLevel: the additions to apiVersion the plugin needs. Defaults to 1. */
+  apiLevel: number
   title: string
   description?: string
   domains: string[]

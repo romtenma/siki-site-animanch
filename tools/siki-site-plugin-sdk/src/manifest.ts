@@ -1,6 +1,6 @@
 import { getDomain } from 'tldts'
 import { onDomains } from './fetch'
-import { SiteAction, SiteLogin, SitePluginManifest, SitePostFiles, SitePostManifest, SiteThreadManifest, SiteThreadWindow, VoteKind } from './types'
+import { SITE_PLUGIN_API_LEVEL, SITE_PLUGIN_API_VERSION, SiteAction, SiteLogin, SitePluginManifest, SitePostFiles, SitePostManifest, SiteThreadManifest, SiteThreadWindow, VoteKind } from './types'
 
 export const ID_RE = /^[a-z0-9][a-z0-9_-]{1,39}$/
 export const DOMAIN_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/
@@ -27,7 +27,7 @@ export function loginHostAllowed(host: string, domains: string[]): boolean {
 }
 
 export const VOTE_KINDS: VoteKind[] = ['up', 'down']
-const POST_KEYS = ['reply', 'thread', 'votes', 'files', 'actions', 'waitSeconds']
+const POST_KEYS = ['reply', 'createThread', 'votes', 'files', 'deletePassword', 'actions', 'waitSeconds']
 /** The image types Siki can tell by their content, for siki.post.files. */
 export const POST_FILE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 /** Largest siki.post.files.maxBytes. */
@@ -90,7 +90,7 @@ function validatePost(post: unknown, errors: string[]): SitePostManifest | undef
   const p = post as Record<string, any>
   for (const k of Object.keys(p)) if (!POST_KEYS.includes(k)) errors.push(`siki.post.${k} is not supported`)
   const result: SitePostManifest = {}
-  for (const k of ['reply', 'thread'] as const) {
+  for (const k of ['reply', 'createThread'] as const) {
     if (p[k] === undefined) continue
     if (typeof p[k] !== 'boolean') errors.push(`siki.post.${k} must be true or false`)
     else result[k] = p[k]
@@ -103,7 +103,14 @@ function validatePost(post: unknown, errors: string[]): SitePostManifest | undef
   if (p.files !== undefined) {
     const files = validateFiles(p.files, errors)
     if (files) result.files = files
-    if (!p.reply && !p.thread) errors.push('siki.post.files needs reply or thread')
+    if (!p.reply && !p.createThread) errors.push('siki.post.files needs reply or createThread')
+  }
+  if (p.deletePassword !== undefined) {
+    if (typeof p.deletePassword !== 'boolean') errors.push('siki.post.deletePassword must be true or false')
+    else {
+      result.deletePassword = p.deletePassword
+      if (p.deletePassword && !p.reply && !p.createThread) errors.push('siki.post.deletePassword needs reply or createThread')
+    }
   }
   if (p.actions !== undefined) {
     const actions = validateActions(p.actions, errors)
@@ -113,7 +120,7 @@ function validatePost(post: unknown, errors: string[]): SitePostManifest | undef
     if (!Number.isInteger(p.waitSeconds) || p.waitSeconds < 0 || p.waitSeconds > 3600) errors.push('siki.post.waitSeconds must be an integer from 0 to 3600')
     else result.waitSeconds = p.waitSeconds
   }
-  if (!result.reply && !result.thread && !result.votes && !result.actions) errors.push('siki.post must allow reply, thread, votes or actions')
+  if (!result.reply && !result.createThread && !result.votes && !result.actions) errors.push('siki.post must allow reply, createThread, votes or actions')
   return result
 }
 
@@ -164,7 +171,7 @@ function validateThread(thread: unknown, errors: string[]): SiteThreadManifest |
 
 export function postSummary(post: SitePostManifest | undefined): string[] {
   if (!post) return []
-  return [post.reply && 'reply', post.thread && 'thread', post.files && 'files', post.votes && 'votes', post.actions && 'actions']
+  return [post.reply && 'reply', post.createThread && 'createThread', post.files && 'files', post.votes && 'votes', post.actions && 'actions']
     .filter((k): k is string => !!k)
 }
 
@@ -199,9 +206,10 @@ function validateLogin(login: unknown, domains: string[], errors: string[]): Sit
 
 /**
  * Validates a plugin's package.json. `reservedIds` lists ids the host already uses,
- * such as built-in interpreter keys.
+ * such as built-in interpreter keys. Check the plugin against the host first
+ * (checkApi): a plugin for a newer host may use keys this check does not know.
  */
-export function validateManifest(pkg: unknown, reservedIds: Iterable<string> = []): ManifestResult {
+export function validateManifest(pkg: unknown, reservedIds: Iterable<string> = [], levels: Record<string, number> = MANIFEST_KEY_LEVELS): ManifestResult {
   const errors: string[] = []
   const p = pkg as Record<string, any>
   const s = p?.siki as Record<string, any>
@@ -214,6 +222,11 @@ export function validateManifest(pkg: unknown, reservedIds: Iterable<string> = [
   else if (s.id.startsWith('siki') || reserved.has(s.id)) errors.push(`siki.id "${s.id}" is reserved`)
 
   if (!Number.isInteger(s.apiVersion) || s.apiVersion < 1) errors.push('siki.apiVersion must be a positive integer')
+  const apiLevel = s.apiLevel ?? 1
+  if (!Number.isInteger(apiLevel) || apiLevel < 1) errors.push('siki.apiLevel must be a positive integer')
+  else for (const [key, level] of requiredApiLevels(s, levels)) {
+    if (apiLevel < level) errors.push(`${key} needs siki.apiLevel ${level} or later`)
+  }
   if (!isText(s.title)) errors.push('siki.title is required')
   if (s.description !== undefined && typeof s.description !== 'string') errors.push('siki.description must be a string')
   for (const k of ['homepage', 'repository']) {
@@ -237,7 +250,7 @@ export function validateManifest(pkg: unknown, reservedIds: Iterable<string> = [
 
   if (errors.length) return { errors }
   const manifest: SitePluginManifest = {
-    id: s.id, apiVersion: s.apiVersion, title: s.title.trim(), description: s.description,
+    id: s.id, apiVersion: s.apiVersion, apiLevel, title: s.title.trim(), description: s.description,
     domains: [...s.domains], homepage: s.homepage, repository: s.repository,
     version: p.version, main,
   }
@@ -249,8 +262,60 @@ export function validateManifest(pkg: unknown, reservedIds: Iterable<string> = [
 
 export type ApiCompatibility = 'ok' | 'host_too_old' | 'plugin_too_old'
 
-export function checkApiVersion(apiVersion: number, min: number, max: number): ApiCompatibility {
-  if (apiVersion > max) return 'host_too_old'
-  if (apiVersion < min) return 'plugin_too_old'
+/** The apiVersion range and the level of apiVersion SITE_PLUGIN_API_VERSION a host runs. */
+export type HostApi = { min: number, max: number, level: number }
+
+/** This SDK's own API, as a host built from it runs. */
+export const SDK_HOST_API: HostApi = { min: 1, max: SITE_PLUGIN_API_VERSION, level: SITE_PLUGIN_API_LEVEL }
+
+/** What a plugin needs from the host. apiLevel defaults to 1. */
+export type ApiRequirement = { apiVersion: number, apiLevel?: number }
+
+/**
+ * Whether a host can run a plugin. The level counts within the host's own apiVersion: a
+ * plugin for an older apiVersion the host still runs needs nothing newer than that line.
+ */
+export function checkApi(req: ApiRequirement, host: HostApi): ApiCompatibility {
+  const level = req.apiLevel ?? 1
+  if (req.apiVersion > host.max) return 'host_too_old'
+  if (req.apiVersion < host.min) return 'plugin_too_old'
+  if (req.apiVersion === host.max && level > host.level) return 'host_too_old'
   return 'ok'
+}
+
+/**
+ * The id and API a package.json asks for, read leniently so a host can tell a plugin for
+ * a newer Siki before validateManifest reports keys it does not know. undefined when the
+ * apiVersion or apiLevel cannot be read; validateManifest names the problem.
+ */
+export function readApiRequirement(pkg: unknown): (ApiRequirement & { id?: string }) | undefined {
+  const s = (pkg as Record<string, any>)?.siki
+  if (!s || typeof s !== 'object') return undefined
+  const apiLevel = s.apiLevel ?? 1
+  if (!Number.isInteger(s.apiVersion) || s.apiVersion < 1 || !Number.isInteger(apiLevel) || apiLevel < 1) return undefined
+  return { apiVersion: s.apiVersion, apiLevel, ...(typeof s.id === 'string' && ID_RE.test(s.id) ? { id: s.id } : {}) }
+}
+
+/**
+ * The manifest keys added after level 1, by path ("post.drawing", "login[].icon"), with
+ * the level that added them. When a release adds a manifest key, list it here so that a
+ * plugin using it must declare that siki.apiLevel and older Siki refuses it as too new.
+ */
+export const MANIFEST_KEY_LEVELS: Record<string, number> = {}
+
+/** Each key of `levels` the manifest's siki field uses, with its level. */
+export function requiredApiLevels(siki: Record<string, any>, levels: Record<string, number> = MANIFEST_KEY_LEVELS): [string, number][] {
+  const used = (value: any, parts: string[]): boolean => {
+    if (!parts.length) return value !== undefined
+    if (!value || typeof value !== 'object') return false
+    const [head, ...rest] = parts
+    if (head.endsWith('[]')) {
+      const list = value[head.slice(0, -2)]
+      return Array.isArray(list) && list.some(item => used(item, rest))
+    }
+    return used(value[head], rest)
+  }
+  return Object.entries(levels)
+    .filter(([key]) => used(siki, key.split('.')))
+    .map(([key, level]): [string, number] => [`siki.${key}`, level])
 }

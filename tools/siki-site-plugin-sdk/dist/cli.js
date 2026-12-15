@@ -36,6 +36,12 @@ function checkPlugin(dir) {
       errors: [`cannot read package.json: ${e.message}`]
     };
   }
+  const req = (0, _manifest.readApiRequirement)(pkg);
+  if (req && (0, _manifest.checkApi)(req, _manifest.SDK_HOST_API) === 'host_too_old') {
+    return {
+      errors: [`this SDK supports apiVersion ${_manifest.SDK_HOST_API.max} level ${_manifest.SDK_HOST_API.level}; the plugin needs apiVersion ${req.apiVersion} level ${req.apiLevel}: update the SDK`]
+    };
+  }
   const {
     manifest,
     errors
@@ -130,6 +136,7 @@ async function verifyRegistry(registry, fetchFn) {
         if (manifest.id !== p.id) throw new Error(`siki.id is ${manifest.id}`);
         if (manifest.version !== v.version) throw new Error(`version is ${manifest.version}`);
         if (manifest.apiVersion !== v.apiVersion) throw new Error(`siki.apiVersion is ${manifest.apiVersion}`);
+        if (manifest.apiLevel !== (v.apiLevel ?? 1)) throw new Error(`siki.apiLevel is ${manifest.apiLevel}; list it as the version's apiLevel`);
         const extra = manifest.domains.filter(d => !p.domains.includes(d));
         if (extra.length) throw new Error(`domains not listed in the registry: ${extra.join(', ')}`);
         const unlisted = (0, _manifest.postSummary)(manifest.post).filter(k => !(p.post ?? []).includes(k));
@@ -160,7 +167,9 @@ async function main(argv, out = console, deps = {}) {
           ({
             registry,
             errors
-          } = (0, _registry.parseRegistry)(JSON.parse((0, _nodeFs.readFileSync)(file, 'utf8'))));
+          } = (0, _registry.parseRegistry)(JSON.parse((0, _nodeFs.readFileSync)(file, 'utf8')), {
+            strict: true
+          }));
         } catch (e) {
           errors = [`cannot read ${file}: ${e.message}`];
         }
@@ -185,7 +194,7 @@ async function main(argv, out = console, deps = {}) {
           errors.forEach(e => out.error(`error: ${e}`));
           return 1;
         }
-        out.log(`ok: ${manifest.id} ${manifest.version} (apiVersion ${manifest.apiVersion}, ${manifest.domains.join(', ')})`);
+        out.log(`ok: ${manifest.id} ${manifest.version} (apiVersion ${manifest.apiVersion} level ${manifest.apiLevel}, ${manifest.domains.join(', ')})`);
         return 0;
       }
     case 'pack':

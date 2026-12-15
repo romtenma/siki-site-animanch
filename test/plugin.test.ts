@@ -55,13 +55,13 @@ ${items.join('\n')}
 </body>
 </html>`
 
-test('manifest declares animanch with reply, thread, files and up vote', () => {
+test('manifest declares animanch with reply, createThread, files and up vote', () => {
   assert.ok(manifest, 'manifest is valid')
   assert.equal(manifest.id, 'animanch')
   assert.deepEqual(manifest.domains, ['bbs.animanch.com'])
   assert.deepEqual(manifest.post, {
     reply: true,
-    thread: true,
+    createThread: true,
     files: { types: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], maxBytes: 5000000 },
     votes: ['up'],
   })
