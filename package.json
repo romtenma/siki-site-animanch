@@ -31,7 +31,7 @@
       ]
     },
     "homepage": "https://bbs.animanch.com/",
-    "repository": "https://github.com/romtenma/siki-site-animanch"
+    "repository": "https://github.com/sikiapp/siki-site-animanch"
   },
   "scripts": {
     "build": "esbuild src/index.ts --bundle --platform=node --format=cjs --target=node20 --outfile=dist/index.js",
