@@ -17,7 +17,7 @@
 import type {
   BoardInfo, BoardRef, FetchResult, Post, PostContext, PostDraft, PostFile, PostResult, SiteContext, SitePlugin,
   SiteRef, ThreadDraft, ThreadFetchOptions, ThreadPage, ThreadRef, ThreadRow, VoteKind, VoteResult,
-} from 'siki-site-plugin-sdk'
+} from '@romtenma/siki-site-plugin-sdk'
 
 export const HOST = 'bbs.animanch.com'
 const ORIGIN = `https://${HOST}`

@@ -4,7 +4,7 @@ import test from 'node:test'
 
 import {
   createTestContext, readManifest, runCreateThread, runReply, runResolveUrl, runThread, runThreadList, runVote,
-} from 'siki-site-plugin-sdk/testing'
+} from '@romtenma/siki-site-plugin-sdk/testing'
 import plugin, {
   ALL_BOARD, archiveUrl, boardUrl, clearThreadCache, extractCategoryFromThread, formatBody, HOST,
   parseThreadList, parseThreadPage, readPostError, siteTime, threadUrl,
