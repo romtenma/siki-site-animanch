@@ -391,3 +391,25 @@ test('helper parsers handle edge cases', () => {
   assert.equal(parseThreadPage('<html></html>').posts.length, 0)
   assert.equal(readPostError({ status: 403, url: O, headers: {}, text: '' }), '書き込めませんでした（HTTP 403）')
 })
+
+test('getBoards parses category links from the top page and prepends all', async () => {
+  const html = [
+    '<html><body>',
+    '<a href="/category4/">ジャンプ漫画(集英社系)</a>',
+    '<a href="/category4/">重複</a>',
+    '<a href="/category12/">ゲーム</a>',
+    '<a href="/category99/">カテゴリ</a>',
+    '</body></html>',
+  ].join('\n')
+  const ctx = createTestContext({ routes: { [`${O}/`]: html } })
+  assert.deepEqual(await plugin.getBoards!(ctx), [
+    {
+      category: 'あにまん掲示板',
+      boards: [
+        { title: 'あにまん掲示板（総合）', url: boardUrl(ALL_BOARD) },
+        { title: 'ジャンプ漫画(集英社系)', url: boardUrl('4') },
+        { title: 'ゲーム', url: boardUrl('12') },
+      ],
+    },
+  ])
+})
