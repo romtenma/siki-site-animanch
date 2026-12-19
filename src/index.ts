@@ -15,8 +15,9 @@
 // votes post to /inc/comment.php.
 
 import type {
-  BoardInfo, BoardRef, FetchResult, Post, PostContext, PostDraft, PostFile, PostResult, SiteContext, SitePlugin,
-  SiteRef, ThreadDraft, ThreadFetchOptions, ThreadPage, ThreadRef, ThreadRow, VoteKind, VoteResult,
+  BoardInfo, BoardMenuCategory, BoardMenuEntry, BoardRef, FetchResult, Post, PostContext, PostDraft, PostFile,
+  PostResult, SiteContext, SitePlugin, SiteRef, ThreadDraft, ThreadFetchOptions, ThreadPage, ThreadRef, ThreadRow,
+  VoteKind, VoteResult,
 } from '@romtenma/siki-site-plugin-sdk'
 
 export const HOST = 'bbs.animanch.com'
@@ -426,6 +427,22 @@ async function submitPost(
   return { status: 'posted', ...(num ? { num } : {}) }
 }
 
+/** Parses category links from the bbs.animanch.com top page into a BBSMenu category. */
+export function parseBoardMenu(html: string): BoardMenuCategory[] {
+  const boards: BoardMenuEntry[] = [{ title: 'あにまん掲示板（総合）', url: boardUrl(ALL_BOARD) }]
+  const seen = new Set<string>([ALL_BOARD])
+  const re = /<a\b[^>]*\bhref=["'](?:https?:\/\/bbs\.animanch\.com)?\/category(\d{1,6})\/?["'][^>]*>([\s\S]*?)<\/a>/gi
+  for (const m of html.matchAll(re)) {
+    const id = m[1]
+    if (!id || seen.has(id)) continue
+    const title = plainText(m[2])
+    if (!title || title === 'カテゴリ' || title === 'すべて') continue
+    seen.add(id)
+    boards.push({ title, url: boardUrl(id) })
+  }
+  return [{ category: 'あにまん掲示板', boards }]
+}
+
 const plugin: SitePlugin = {
   async resolveUrl(url: URL, ctx: SiteContext): Promise<SiteRef | null> {
     if (url.hostname !== HOST) return null
@@ -461,6 +478,12 @@ const plugin: SitePlugin = {
   buildUrl(ref: SiteRef): string {
     if (ref.type === 'board') return boardUrl(ref.board)
     return threadUrl(ref.threadkey, ref.res)
+  },
+
+  async getBoards(ctx: SiteContext): Promise<BoardMenuCategory[]> {
+    const res = await ctx.fetch(`${ORIGIN}/`)
+    if (res.status !== 200) throw fail(ctx, res)
+    return parseBoardMenu(res.text)
   },
 
   async getBoardInfo(ref: BoardRef, ctx: SiteContext): Promise<BoardInfo> {

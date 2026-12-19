@@ -1,6 +1,6 @@
 {
   "name": "siki-site-animanch",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Siki site plugin for あにまん掲示板 (bbs.animanch.com)",
   "private": true,
   "main": "dist/index.js",
@@ -9,6 +9,7 @@
     "type": "site",
     "id": "animanch",
     "apiVersion": 1,
+    "apiLevel": 2,
     "title": "あにまん掲示板",
     "description": "あにまん掲示板のスレッドを閲覧し、レス・スレッドの作成（画像の添付も）といいねの評価をする",
     "domains": [
@@ -41,7 +42,7 @@
     "pack": "npm run build && siki-site pack"
   },
   "devDependencies": {
-    "@romtenma/siki-site-plugin-sdk": "^1.1.0",
+    "@romtenma/siki-site-plugin-sdk": "^1.2.0",
     "@types/node": "^20.19.43",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
